@@ -33,6 +33,8 @@ export class Civilians {
     this.list = [];
     this.zapped = 0;
     this.onZap = null;
+    this.onPanic = null;      // (count newly panicked, x, z)
+    this.panicking = [];      // people currently fleeing near the ship, for crowd screams
 
     // torso takes the per-person shirt colour; legs + head share a second mesh
     const torso = new THREE.BoxGeometry(0.44, 0.68, 0.26).translate(0, 1.18, 0);
@@ -121,15 +123,19 @@ export class Civilians {
   // anyone within r runs away from (x, z)
   scare(x, z, r) {
     const r2 = r * r;
+    let fresh = 0;
     for (const c of this.list) {
       if (!c.alive) continue;
       const dx = c.x - x, dz = c.z - z, d2 = dx * dx + dz * dz;
       if (d2 > r2) continue;
       const d = Math.sqrt(d2) || 1;
+      if (c.mode !== 1) fresh++;
       c.mode = 1;
       c.panic = Math.max(c.panic, rnd(5, 9));
       c.dir = d2 > 0.01 ? Math.atan2(dx / d, dz / d) : Math.random() * 6.28;
     }
+    if (fresh) this.onPanic?.(fresh, x, z);
+    return fresh;
   }
 
   // vaporise anyone within r of (x, z); returns how many
@@ -150,7 +156,7 @@ export class Civilians {
         f.smoke.spawn(c.x, 1.5, c.z, 0, 2, 0, 2.5, 1.5, 5, 0.2, 0.22, 0.2, 0.5);
       }
     }
-    if (n) { this.zapped += n; this.onZap?.(n); }
+    if (n) { this.zapped += n; this.onZap?.(n, x, z); }
     return n;
   }
 
@@ -183,6 +189,7 @@ export class Civilians {
     }
 
     const dm = this.dummy;
+    this.panicking.length = 0;
     for (const c of this.list) {
       if (!c.alive) {
         c.respawn -= dt;
@@ -216,7 +223,9 @@ export class Civilians {
         this.freeMove(c, speed, dt);
       }
 
-      if (Math.hypot(c.x - ship.pos.x, c.z - ship.pos.z) > KEEP) { this.place(c, ship.pos, 300, 600); continue; }
+      const dShip = Math.hypot(c.x - ship.pos.x, c.z - ship.pos.z);
+      if (dShip > KEEP) { this.place(c, ship.pos, 300, 600); continue; }
+      if (c.mode === 1 && dShip < 350) this.panicking.push(c);
 
       c.phase += dt * speed * 3.4;
       const running = speed > 3;

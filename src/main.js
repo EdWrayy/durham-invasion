@@ -147,7 +147,38 @@ enemies.onKill = e => {
   sfx.explosion(2, e.pos.distanceTo(ship.pos));
   civilians.scare(e.pos.x, e.pos.z, 90);
 };
-civilians.onZap = n => { state.score += n * 10; };
+civilians.onZap = (n, x, z) => {
+  state.score += n * 10;
+  screamAt(x, z, { short: true });
+};
+// a group starting to run: a few overlapping screams from around that spot
+let lastBurst = 0;
+civilians.onPanic = (n, x, z) => {
+  if (!state.started || state.time - lastBurst < 0.4) return;
+  lastBurst = state.time;
+  const count = Math.min(4, 1 + Math.floor(n / 5));
+  for (let i = 0; i < count; i++) {
+    screamAt(x + (Math.random() - 0.5) * 30, z + (Math.random() - 0.5) * 30, { delay: i * 0.12 + Math.random() * 0.2 });
+  }
+};
+const toSound = new THREE.Vector3(), camRight = new THREE.Vector3();
+function screamAt(x, z, opts = {}) {
+  toSound.set(x, 1, z).sub(camera.position);
+  const dist = toSound.length() || 1;
+  camRight.setFromMatrixColumn(camera.matrixWorld, 0);
+  sfx.scream({ ...opts, dist, pan: toSound.dot(camRight) / dist });
+}
+// background screaming while people near the ship are still fleeing
+let crowdT = 1;
+function updateCrowd(dt) {
+  crowdT -= dt;
+  if (crowdT > 0) return;
+  const p = civilians.panicking;
+  if (!p.length) { crowdT = 0.3; return; }
+  const c = p[Math.floor(Math.random() * p.length)];
+  screamAt(c.x, c.z);
+  crowdT = 0.2 + Math.random() * Math.min(1.5, 1.4 / Math.sqrt(p.length));
+}
 enemies.onHitShip = d => {
   hud.hurt(); sfx.hit();
   fx.shake = Math.min(3, fx.shake + d * 0.08);
@@ -344,6 +375,7 @@ function frame() {
   world.update(dt, fx);
   enemies.update(dt, ship, state.time);
   civilians.update(dt, ship, state.time);
+  if (state.started && !state.over) updateCrowd(dt);
   updateBombs(dt);
   fx.update(dt);
   if (state.started) hud.update(state, ship, world, enemies, target, civilians);
@@ -378,4 +410,4 @@ document.getElementById('resume-btn').addEventListener('click', togglePause);
 document.getElementById('restart-btn').addEventListener('click', () => location.reload());
 
 // handy for poking at things from the browser console
-window.game = { ship, world, enemies, civilians, fx, state, camera };
+window.game = { ship, world, enemies, civilians, fx, state, camera, sfx };

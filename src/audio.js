@@ -1,10 +1,11 @@
 // all sounds are synthesised with WebAudio, no audio files needed
 export class Sfx {
-  constructor() { this.ctx = null; this.muted = false; this.recent = 0; }
+  constructor() { this.ctx = null; this.muted = false; this.recent = 0; this.voices = 0; this.screamLevel = 0.75; }
 
-  init() {
-    if (this.ctx) { this.ctx.resume(); return; }
-    const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  // ctx can be passed in (e.g. an OfflineAudioContext) for testing levels
+  init(ctx) {
+    if (this.ctx) { this.ctx.resume?.(); return; }
+    ctx = this.ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     this.master = ctx.createGain(); this.master.gain.value = 0.5;
     const comp = ctx.createDynamicsCompressor();
     this.master.connect(comp); comp.connect(ctx.destination);
@@ -79,6 +80,57 @@ export class Sfx {
     const att = 1 / (1 + dist / 250);
     this.noiseBurst({ dur: 0.7 + size * 0.5, f0: 1400, f1: 40, gain: Math.min(0.9, 0.3 * size) * att });
     this.tone({ f0: 90, f1: 28, dur: 0.6 + size * 0.3, gain: Math.min(0.8, 0.35 * size) * att });
+  }
+
+  // a synthesised human scream: sawtooth voice through vowel formants, pitch leaps up and wavers
+  scream({ dist = 0, pan = 0, short = false, delay = 0 } = {}) {
+    if (!this.ctx || this.voices >= 7) return;
+    const att = 1 / (1 + Math.max(0, dist - 80) / 140);
+    if (att < 0.12) return;
+    const ctx = this.ctx, t = this.now + delay;
+    const high = Math.random() < 0.55;
+    const f = high ? 620 + Math.random() * 320 : 290 + Math.random() * 150;
+    const dur = short ? 0.2 + Math.random() * 0.15 : 0.7 + Math.random() * 0.9;
+
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    const fr = o.frequency;
+    fr.setValueAtTime(f * 0.75, t);
+    fr.exponentialRampToValueAtTime(f * 1.2, t + Math.min(0.12, dur * 0.3));
+    fr.exponentialRampToValueAtTime(f * 1.05, t + dur * 0.8);
+    fr.exponentialRampToValueAtTime(f * (short ? 1.1 : 0.7), t + dur);
+    const vib = ctx.createOscillator(); vib.frequency.value = 5 + Math.random() * 3;
+    const vg = ctx.createGain(); vg.gain.value = f * 0.035;
+    vib.connect(vg); vg.connect(fr);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(1, t + 0.04);
+    env.gain.setValueAtTime(1, t + dur * (short ? 0.85 : 0.7));
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur + (short ? 0.02 : 0.15));
+
+    // vowel: "aah" or "eee", shifted up a little for higher voices
+    const vowel = Math.random() < 0.6 ? [[800, 1], [1250, 0.55], [2650, 0.25]] : [[380, 0.8], [2300, 0.6], [3000, 0.3]];
+    const shift = high ? 1.15 : 1;
+    for (const [ff, g] of vowel) {
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff * shift; bp.Q.value = 6;
+      const gg = ctx.createGain(); gg.gain.value = g;
+      o.connect(bp); bp.connect(gg); gg.connect(env);
+    }
+    // breathy rasp
+    const n = ctx.createBufferSource(); n.buffer = this.noise;
+    const nb = ctx.createBiquadFilter(); nb.type = 'bandpass'; nb.frequency.value = 2400; nb.Q.value = 1;
+    const ng = ctx.createGain(); ng.gain.value = 0.12;
+    n.connect(nb); nb.connect(ng); ng.connect(env);
+
+    const out = ctx.createGain(); out.gain.value = this.screamLevel * att;
+    const p = ctx.createStereoPanner(); p.pan.value = Math.max(-0.9, Math.min(0.9, pan));
+    env.connect(out); out.connect(p); p.connect(this.master);
+
+    const end = t + dur + 0.25;
+    o.start(t); vib.start(t); n.start(t, Math.random() * 1.5);
+    o.stop(end); vib.stop(end); n.stop(end);
+    this.voices++;
+    o.onended = () => { this.voices--; };
   }
 
   bomb() { if (this.ctx) { this.tone({ f0: 900, f1: 120, dur: 0.4, gain: 0.18 }); this.tone({ type: 'triangle', f0: 450, f1: 80, dur: 0.45, gain: 0.1 }); } }
