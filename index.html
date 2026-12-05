@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Durham Invasion</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="crosshair"><i></i></div>
+  <div id="damage-flash"></div>
+
+  <div id="hud" class="hidden">
+    <div id="stats" class="panel">
+      <div class="row"><label>SCORE</label><b id="score">0000000</b></div>
+      <div class="row"><label>DESTROYED</label><span id="destroyed">0</span></div>
+      <div class="row"><label>DURHAM RAZED</label><span id="pct">0.0%</span></div>
+      <div class="row"><label>THREAT</label><span id="threat" class="pips"></span></div>
+    </div>
+
+    <canvas id="minimap"></canvas>
+
+    <div id="bars" class="panel">
+      <div class="bar"><label>SHIELD</label><div class="track shield"><div id="bar-shield"></div></div></div>
+      <div class="bar"><label>HULL</label><div class="track hull"><div id="bar-hull"></div></div></div>
+      <div class="bar"><label id="laser-label">LASER</label><div class="track laser"><div id="bar-laser"></div></div></div>
+      <div class="bar"><label>PLASMA</label><div class="track bomb"><div id="bar-bomb"></div></div></div>
+    </div>
+
+    <div id="target" class="panel">
+      <div id="target-name"></div>
+      <div class="track target"><div id="target-hp"></div></div>
+    </div>
+
+    <div id="feed"></div>
+    <div id="banner"><div id="banner-title"></div><div id="banner-sub"></div></div>
+    <div id="keys">WASD fly · Q/E rotate · R/F or scroll altitude · Shift boost · Hold click laser · Right-click / Space plasma bomb · Esc pause · M mute</div>
+  </div>
+
+  <div id="start">
+    <div class="card">
+      <h1>DURHAM<br><span>INVASION</span></h1>
+      <p class="lede">Target acquired: the city of Durham, England. Every building is real. Leave nothing standing.</p>
+      <div class="controls">
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>fly</span></div>
+        <div><kbd>Q</kbd><kbd>E</kbd><span>rotate view</span></div>
+        <div><kbd>R</kbd><kbd>F</kbd><kbd>scroll</kbd><span>altitude</span></div>
+        <div><kbd>Shift</kbd><span>boost</span></div>
+        <div><kbd>hold click</kbd><span>death ray</span></div>
+        <div><kbd>right-click</kbd><kbd>Space</kbd><span>plasma bomb</span></div>
+      </div>
+      <button id="start-btn" disabled>BEGIN INVASION</button>
+      <div id="loading">Loading…</div>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay">
+    <div class="card small">
+      <h2>PAUSED</h2>
+      <p>The humans are using this time to regroup.</p>
+      <button id="resume-btn">RESUME</button>
+    </div>
+  </div>
+
+  <div id="gameover" class="overlay">
+    <div class="card small">
+      <h2>SIGNAL LOST: YOUR SAUCER WAS SHOT DOWN</h2>
+      <div class="go-grid">
+        <div><label>SCORE</label><b id="go-score">0</b></div>
+        <div><label>BUILDINGS</label><b id="go-buildings">0</b></div>
+        <div><label>DURHAM RAZED</label><b id="go-pct">0%</b></div>
+        <div><label>MILITARY KILLS</label><b id="go-kills">0</b></div>
+      </div>
+      <p id="go-landmarks"></p>
+      <button id="restart-btn">INVADE AGAIN (R)</button>
+    </div>
+  </div>
+
+  <div id="attrib">Imagery © Esri, Maxar, Earthstar Geographics · Buildings © OpenStreetMap contributors</div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

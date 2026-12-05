@@ -1,0 +1,9 @@
+{
+  "name": "durham-invasion",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "fetch-data": "node scripts/fetch-data.mjs"
+  }
+}
