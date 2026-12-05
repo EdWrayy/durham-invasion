@@ -102,6 +102,7 @@ button:disabled { opacity: .4; cursor: wait; }
 #loading { margin-top: 12px; text-align: center; font-size: 12px; color: var(--green-dim); }
 .go-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 20px 0; }
 .go-grid label { display: block; font-size: 11px; letter-spacing: .2em; color: var(--green-dim); }
+.go-grid .wide { grid-column: 1 / -1; }
 .go-grid b { font-family: var(--display); font-size: 24px; color: #eafff2; }
 #go-landmarks { font-size: 13px; min-height: 1em; }
 

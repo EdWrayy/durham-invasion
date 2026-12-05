@@ -1,0 +1,62 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-05T17:37:31.113Z",
+        "reason": "Claude judgment: only hit is kbd keycap styling, thicker bottom edge mimics a physical key"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-05T17:37:31.376Z",
+        "reason": "Claude judgment: neon HUD glow matches the in-game bloomed lasers and saucer; domain-appropriate for a sci-fi arcade game"
+      },
+      {
+        "rule": "clipped-overflow-container",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-05T17:37:31.651Z",
+        "reason": "Claude judgment: full-screen WebGL game, overflow hidden prevents scrollbars; HUD layers are position fixed inside the viewport"
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "style.css"
+        ],
+        "createdAt": "2026-12-05T17:37:31.930Z",
+        "reason": "Claude judgment: only hit is kbd keycap styling, thicker bottom edge mimics a physical key"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "style.css"
+        ],
+        "createdAt": "2026-12-05T17:37:32.208Z",
+        "reason": "Claude judgment: neon HUD glow matches the in-game bloomed lasers and saucer; domain-appropriate for a sci-fi arcade game"
+      },
+      {
+        "rule": "clipped-overflow-container",
+        "value": "*",
+        "files": [
+          "style.css"
+        ],
+        "createdAt": "2026-12-05T17:37:32.477Z",
+        "reason": "Claude judgment: full-screen WebGL game, overflow hidden prevents scrollbars; HUD layers are position fixed inside the viewport"
+      }
+    ]
+  }
+}

@@ -10,6 +10,7 @@ import { FX } from './fx.js';
 import { Enemies } from './enemies.js';
 import { Sfx } from './audio.js';
 import { Hud } from './hud.js';
+import { Civilians } from './civilians.js';
 
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('c');
@@ -53,6 +54,7 @@ const fx = new FX(scene);
 const world = new World(scene);
 const ship = new Ship(scene, envMap);
 const enemies = new Enemies(scene, world, fx, sfx);
+const civilians = new Civilians(scene, world, fx);
 
 const state = {
   started: false, paused: false, over: false,
@@ -127,6 +129,8 @@ world.onDestroyed = b => {
   fx.explosion(tmp.set(b.cx, b.h * 0.6, b.cz), size);
   if (b.area > 150) fx.debrisBurst(tmp.set(b.cx, b.h * 0.8, b.cz), Math.min(25, Math.floor(b.area / 60)), 18, 1.6);
   sfx.explosion(size, tmp.distanceTo(ship.pos));
+  civilians.zap(b.cx, b.cz, b.r * 0.6);
+  civilians.scare(b.cx, b.cz, 70 + b.r * 1.5);
   if (b.landmark?.title) {
     hud.banner(`${b.landmark.title} DESTROYED`, `+${pts.toLocaleString()}`, 'gold');
     sfx.fanfare();
@@ -141,7 +145,9 @@ enemies.onKill = e => {
   state.score += e.score; state.kills++;
   hud.feed(`${e.name} destroyed  +${e.score}`, 'red');
   sfx.explosion(2, e.pos.distanceTo(ship.pos));
+  civilians.scare(e.pos.x, e.pos.z, 90);
 };
+civilians.onZap = n => { state.score += n * 10; };
 enemies.onHitShip = d => {
   hud.hurt(); sfx.hit();
   fx.shake = Math.min(3, fx.shake + d * 0.08);
@@ -160,6 +166,7 @@ function gameOver() {
     document.getElementById('go-buildings').textContent = world.destroyed.toLocaleString();
     document.getElementById('go-pct').textContent = (100 * world.destroyed / world.total).toFixed(1) + '%';
     document.getElementById('go-kills').textContent = state.kills;
+    document.getElementById('go-humans').textContent = civilians.zapped.toLocaleString();
     const lm = world.buildings.filter(b => b.landmark?.title && b.state >= 2).map(b => b.landmark.title);
     document.getElementById('go-landmarks').textContent = lm.length ? 'Landmarks razed: ' + lm.join(', ') : 'The cathedral still stands...';
     document.getElementById('gameover').classList.add('show');
@@ -194,6 +201,8 @@ function updateBombs(dt) {
       enemies.areaDamage(at, 40, 120);
       fx.explosion(at.clone().setY(Math.max(at.y, 1) + 2), 2.8, true);
       fx.scorch(at.x, at.z, 26);
+      civilians.zap(at.x, at.z, 30);
+      civilians.scare(at.x, at.z, 170);
       sfx.explosion(2.8, at.distanceTo(ship.pos));
     }
   }
@@ -235,6 +244,8 @@ function fireLaser(dt) {
   if (hit?.kind === 'building') world.damage(hit.ref, DPS * dt);
   else if (hit?.kind === 'enemy') enemies.damage(hit.ref, DPS * dt);
   else if (end.y < 1 && Math.random() < dt * 6) fx.scorch(end.x, end.z, 3 + Math.random() * 2);
+  if (end.y < 3) civilians.zap(end.x, end.z, 2.8);
+  civilians.scare(end.x, end.z, 45);
 }
 
 function updateThreat(dt) {
@@ -332,9 +343,10 @@ function frame() {
 
   world.update(dt, fx);
   enemies.update(dt, ship, state.time);
+  civilians.update(dt, ship, state.time);
   updateBombs(dt);
   fx.update(dt);
-  if (state.started) hud.update(state, ship, world, enemies, target);
+  if (state.started) hud.update(state, ship, world, enemies, target, civilians);
 
   if (state.bloom) composer.render(); else renderer.render(scene, camera);
 }
@@ -344,6 +356,8 @@ hud.loading('Downloading Durham…');
 await world.load(renderer.capabilities.getMaxAnisotropy(), (done, total) => {
   hud.loading(done < total ? `Loading satellite imagery ${done}/${total}` : `${world.total.toLocaleString()} buildings ready`);
 });
+await civilians.load();
+civilians.populate(ship.pos);
 hud.loading(`${world.total.toLocaleString()} buildings ready`);
 hud.el.startBtn.disabled = false;
 camera.position.set(0, 400, 900);
@@ -364,4 +378,4 @@ document.getElementById('resume-btn').addEventListener('click', togglePause);
 document.getElementById('restart-btn').addEventListener('click', () => location.reload());
 
 // handy for poking at things from the browser console
-window.game = { ship, world, enemies, fx, state, camera };
+window.game = { ship, world, enemies, civilians, fx, state, camera };

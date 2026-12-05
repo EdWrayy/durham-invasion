@@ -1,5 +1,5 @@
-// One-off: downloads OSM buildings + satellite tiles for Durham into ./data
-// usage: node scripts/fetch-data.mjs [--tiles]
+// One-off: downloads OSM buildings, streets + satellite tile ranges for Durham into ./data
+// usage: node scripts/fetch-data.mjs [--tiles] [--roads-only]
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,12 +26,15 @@ const toLocal = (lat, lon) => [
 // ---------- buildings ----------
 async function fetchBuildings() {
   const b = `${BBOX.s},${BBOX.w},${BBOX.n},${BBOX.e}`;
-  const q = `[out:json][timeout:120];
+  return overpass(`[out:json][timeout:120];
 (
   way["building"](${b});
   relation["building"]["type"="multipolygon"](${b});
 );
-out geom;`;
+out geom;`);
+}
+
+async function overpass(q) {
   const mirrors = [
     'https://overpass-api.de/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
@@ -144,6 +147,44 @@ async function buildBuildings() {
   console.log('named:', named.length, named.slice(0, 60).join('; '));
 }
 
+// ---------- streets + footpaths (where civilians walk) ----------
+// output: pts = flat [x,z,...] per graph node, adj = neighbour indices, kind = 1 for roads with pavements, 0 for paths
+async function buildRoads() {
+  const b = `${BBOX.s},${BBOX.w},${BBOX.n},${BBOX.e}`;
+  const osm = await overpass(`[out:json][timeout:120];
+way["highway"]["highway"!~"^(motorway|motorway_link|trunk|trunk_link|construction|proposed|raceway|bus_guideway|elevator|corridor)$"]["area"!="yes"](${b});
+out geom;`);
+  const index = new Map(), pts = [], adj = [], kind = [];
+  const ROAD = /^(primary|secondary|tertiary|unclassified|residential|living_street|service|primary_link|secondary_link|tertiary_link)$/;
+  const node = (id, g) => {
+    if (!index.has(id)) {
+      const [x, z] = toLocal(g.lat, g.lon);
+      index.set(id, pts.length / 2);
+      pts.push(+x.toFixed(1), +z.toFixed(1));
+      adj.push([]); kind.push(0);
+    }
+    return index.get(id);
+  };
+  let ways = 0;
+  for (const el of osm.elements) {
+    if (el.type !== 'way' || !el.geometry || !el.nodes) continue;
+    if (el.tags?.access === 'private' || el.tags?.highway === 'steps' && el.tags?.tunnel) continue;
+    const isRoad = ROAD.test(el.tags?.highway || '');
+    let prev = -1;
+    el.nodes.forEach((id, i) => {
+      const g = el.geometry[i];
+      if (!g) return;
+      const n = node(id, g);
+      if (isRoad) kind[n] = 1;
+      if (prev >= 0 && prev !== n && !adj[n].includes(prev)) { adj[n].push(prev); adj[prev].push(n); }
+      prev = n;
+    });
+    ways++;
+  }
+  await fs.writeFile(path.join(DATA, 'roads.json'), JSON.stringify({ pts, adj, kind }));
+  console.log(`roads: ${ways} ways, ${pts.length / 2} nodes`);
+}
+
 // ---------- satellite tiles (Esri World Imagery) ----------
 const lon2x = (lon, z) => Math.floor((lon + 180) / 360 * 2 ** z);
 const lat2y = (lat, z) => {
@@ -187,7 +228,10 @@ async function fetchTiles(box, z, download = process.argv.includes('--tiles')) {
 }
 
 async function main() {
+  await fs.mkdir(DATA, { recursive: true });
+  if (process.argv.includes('--roads-only')) return buildRoads();
   await buildBuildings();
+  await buildRoads();
   const inner = await fetchTiles(BBOX, 17);
   const outer = await fetchTiles(OUTER, 14);
   await fs.writeFile(path.join(DATA, 'tiles.json'), JSON.stringify({ origin: ORIGIN, levels: [outer, inner] }));

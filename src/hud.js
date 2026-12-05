@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 export class Hud {
   constructor() {
     this.el = {
-      hud: $('hud'), score: $('score'), destroyed: $('destroyed'), pct: $('pct'), threat: $('threat'),
+      hud: $('hud'), score: $('score'), destroyed: $('destroyed'), pct: $('pct'), threat: $('threat'), humans: $('humans'),
       shield: $('bar-shield'), hull: $('bar-hull'), laser: $('bar-laser'), bomb: $('bar-bomb'),
       laserLabel: $('laser-label'), target: $('target'), targetName: $('target-name'), targetHp: $('target-hp'),
       feed: $('feed'), banner: $('banner'), bannerTitle: $('banner-title'), bannerSub: $('banner-sub'),
@@ -48,13 +48,14 @@ export class Hud {
     this.el.cross.classList.toggle('hot', hot);
   }
 
-  update(state, ship, world, enemies, target) {
+  update(state, ship, world, enemies, target, civilians) {
     this.frame++;
     const e = this.el;
     if (this.frame % 3 === 0) {
       e.score.textContent = String(Math.floor(state.score)).padStart(7, '0');
       e.destroyed.textContent = `${world.destroyed.toLocaleString()} / ${world.total.toLocaleString()}`;
       e.pct.textContent = (100 * world.destroyed / world.total).toFixed(1) + '%';
+      if (civilians) e.humans.textContent = civilians.zapped.toLocaleString();
       e.threat.innerHTML = Array.from({ length: 5 }, (_, i) => `<span class="${i < state.threat ? 'on' : ''}"></span>`).join('');
       e.shield.style.transform = `scaleX(${ship.shield / 100})`;
       e.hull.style.transform = `scaleX(${ship.hull / 100})`;

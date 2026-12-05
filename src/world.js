@@ -285,6 +285,25 @@ export class World {
     return true;
   }
 
+  // exact point-in-footprint test (standing buildings only)
+  insideBuilding(x, z) {
+    const cell = this.grid.get(Math.floor(x / GRID) + ',' + Math.floor(z / GRID));
+    if (!cell) return false;
+    for (const b of cell) {
+      if (b.state >= 2) continue;
+      const dx = x - b.cx, dz = z - b.cz;
+      if (dx * dx + dz * dz > b.r * b.r) continue;
+      const p = b.outer, n = p.length / 2;
+      let inside = false;
+      for (let i = 0, j = n - 1; i < n; j = i++) {
+        const xi = p[2 * i], zi = p[2 * i + 1], xj = p[2 * j], zj = p[2 * j + 1];
+        if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+      }
+      if (inside) return true;
+    }
+    return false;
+  }
+
   raycast(raycaster, maxDist = 3000) {
     raycaster.far = maxDist;
     const hits = raycaster.intersectObjects(this.meshes, false);
